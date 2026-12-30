@@ -1,0 +1,7 @@
+botasaurus==4.0.97
+botasaurus-humancursor==4.0.83
+botasaurus_api==4.0.10
+botasaurus_driver==4.0.101
+botasaurus_proxy_authentication==1.0.16
+botasaurus_requests==4.0.38
+openpyxl==3.1.5

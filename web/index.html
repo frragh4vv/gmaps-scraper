@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maps Lead Scraper</title>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--ink:#16181d;--muted:#667085;--line:#e4e7ec;--soft:#f2f4f7;
+  --accent:#1a7f5a;--accent-ink:#fff;--accent-soft:#e7f5ef;--warn:#b54708;--warn-soft:#fef0e6;
+  --bad:#b42318;--bad-soft:#fdecea;--info:#175cd3;--info-soft:#eaf1fd;
+  --radius:10px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1115;--panel:#171a21;--ink:#e8eaed;--muted:#98a2b3;--line:#2a2f3a;--soft:#1e222b;
+  --accent:#3bb98a;--accent-ink:#06130d;--accent-soft:#163327;--warn:#f79009;--warn-soft:#33240f;
+  --bad:#f97066;--bad-soft:#3a1715;--info:#84adff;--info-soft:#16233d;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0;font-weight:650}
+header .sub{color:var(--muted);font-size:13px}
+.wrap{display:grid;grid-template-columns:380px 1fr;gap:16px;padding:16px;max-width:1700px;margin:0 auto}
+@media (max-width:900px){.wrap{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.card>h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
+form{padding:14px;display:flex;flex-direction:column;gap:14px}
+label{display:block;font-weight:550;margin-bottom:5px}
+.hint{color:var(--muted);font-size:12px;font-weight:400}
+input[type=text],input[type=number],input[type=date],textarea,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+textarea{min-height:76px;resize:vertical}
+textarea.code{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:110px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.seg{display:flex;background:var(--soft);border-radius:8px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:6px 4px;border-radius:6px;font:inherit;cursor:pointer;min-width:52px}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:550}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.check{display:flex;align-items:center;gap:7px;font-weight:400;margin:0;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+details.sec{border:1px solid var(--line);border-radius:8px;padding:0 12px}
+details.sec[open]{padding-bottom:12px}
+summary{cursor:pointer;padding:10px 0;font-weight:550}
+details .body{display:flex;flex-direction:column;gap:12px}
+.sub-opts{padding-left:24px;display:flex;flex-direction:column;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:8px;font:inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;padding:10px}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.danger{color:var(--bad)}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.err{color:var(--bad);background:var(--bad-soft);padding:8px 10px;border-radius:8px;display:none}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tasks{max-height:240px;overflow:auto}
+.task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.task:last-child{border-bottom:0}
+.task:hover{background:var(--soft)}
+.task.sel{background:var(--accent-soft)}
+.task .n{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task .m{color:var(--muted);font-size:12px}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:550;white-space:nowrap}
+.pill.running,.pill.queued{background:var(--info-soft);color:var(--info)}
+.pill.done{background:var(--accent-soft);color:var(--accent)}
+.pill.stopped{background:var(--warn-soft);color:var(--warn)}
+.pill.failed{background:var(--bad-soft);color:var(--bad)}
+.empty{padding:28px 14px;color:var(--muted);text-align:center}
+.detail-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.detail-head h3{margin:0;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.stat{background:var(--panel);padding:10px 14px}
+.stat .k{color:var(--muted);font-size:12px}
+.stat .v{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+.progress{padding:10px 14px;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}
+.bar{height:6px;background:var(--soft);border-radius:99px;margin-top:6px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .4s}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+.tools input[type=text]{max-width:220px}
+.tools select{width:auto}
+.fpanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--soft)}
+.fpanel label{font-size:12px;margin-bottom:3px}
+.fpanel select[multiple]{height:84px}
+.menu{position:relative}
+.menu .items{position:absolute;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:5;min-width:180px;padding:4px}
+.menu .items button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:8px 10px;border-radius:6px;font:inherit;cursor:pointer}
+.menu .items button:hover{background:var(--soft)}
+.tablewrap{overflow:auto;max-height:calc(100vh - 380px);min-height:220px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--soft);font-weight:600;white-space:nowrap;cursor:pointer;user-select:none;z-index:1}
+td{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.wrap{white-space:normal;min-width:240px;max-width:520px}
+td a{color:var(--info);text-decoration:none}
+td a:hover{text-decoration:underline}
+td img{width:64px;height:48px;object-fit:cover;border-radius:4px;margin-right:4px;vertical-align:top}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;color:var(--muted);font-size:13px}
+.spacer{flex:1}
+@media (max-width:900px){header .sub{display:none}}
+.adv{display:none}
+form.more .adv{display:block}
+.goals{display:grid;gap:6px}
+.goal{text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}
+.goal:hover{background:var(--soft)}
+.goal.on{background:var(--accent-soft);border-color:var(--accent)}
+.goal b{display:block;font-weight:600}
+.summary{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13px}
+.help{max-width:1700px;margin:16px auto 0;padding:0 16px}
+.help .card{padding:4px 18px 16px;columns:2 340px;column-gap:32px}
+.help section{break-inside:avoid;padding-top:12px}
+.help h3{font-size:14px;margin:0 0 6px}
+.help dl{margin:0}
+.help dt{font-weight:600}
+.help dd{margin:0 0 6px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+  <h1>Maps Lead Scraper</h1>
+  <span class="sub">local · no limits</span>
+  <span class="spacer"></span>
+  <button class="btn" type="button" id="help-btn" aria-expanded="false" aria-controls="help">Help</button>
+</header>
+
+<div class="help" id="help" hidden><div class="card">
+  <section><h3>Get leads in 4 steps</h3><dl>
+    <dt>1. What</dt><dd>Type what you would type in Google Maps: cafe, dentist, gym. One per line.</dd>
+    <dt>2. Where</dt><dd>A city or an area. "Bandra West, Mumbai" is quicker than all of "Mumbai".</dd>
+    <dt>3. Who to keep</dt><dd>Pick one of the three choices. The grey box says exactly what will be kept.</dd>
+    <dt>4. Start</dt><dd>Results appear while it runs. Press Stop at any time and keep what was found. Then press Download.</dd>
+  </dl></section>
+  <section><h3>Numbers above the results</h3><dl>
+    <dt>Matches</dt><dd>Places that passed your choices. These are your leads.</dd>
+    <dt>Places checked</dt><dd>All different places Google returned, before your choices were applied.</dd>
+    <dt>Google requests</dt><dd>How many times Google was asked. Very high numbers raise the risk of a temporary block.</dd>
+  </dl></section>
+  <section><h3>Does a business run ads?</h3><dl>
+    <dt>Check ads: Google</dt><dd>Opens Google's public ad library for the business's website.</dd>
+    <dt>Check ads: Meta</dt><dd>Opens the Facebook and Instagram ad library, searched by business name. Check that the page is the right business.</dd>
+    <dt>Why there is no yes or no</dt><dd>Google does not send sponsored listings to this scraper, so it cannot tell by itself.</dd>
+  </dl></section>
+  <section><h3>Working with results</h3><dl>
+    <dt>Spend / person</dt><dd>The middle of what customers told Google they spent. "from 3" means 3 customers answered; Google sends 5 or fewer, so treat it as a rough guide. Blank means nobody answered, or the spend box was not ticked for that search.</dd>
+    <dt>Filters</dt><dd>Narrow down results you already have. No new search needed.</dd>
+    <dt>View</dt><dd>Changes the columns: contacts, location, hours, reviews and so on.</dd>
+    <dt>Download</dt><dd>Saves exactly the rows you see after filters, in the same order.</dd>
+  </dl></section>
+  <section><h3>More options</h3><dl>
+    <dt>Box, Point, Polygon, Links</dt><dd>Other ways to choose the area. Point is one spot on the map and is the fastest.</dd>
+    <dt>Exact filters</dt><dd>Reviews, rating, website, phone and category. They cost no extra time.</dd>
+    <dt>Extra data per place</dt><dd>Reviews and photos. One or more extra requests for every match, so it is slower.</dd>
+    <dt>Speed, language &amp; proxies</dt><dd>Leave these alone unless Google blocks you. Then raise Delay ms or add proxies.</dd>
+  </dl></section>
+</div></div>
+
+<div class="wrap">
+  <div class="card">
+    <h2>New search</h2>
+    <form id="f" autocomplete="off">
+      <div id="queries-box">
+        <label for="queries">What are you looking for? <span class="hint">one per line</span></label>
+        <textarea id="queries" placeholder="cafe&#10;coffee shop"></textarea>
+      </div>
+
+      <div>
+        <label>Where</label>
+        <div class="seg adv" id="mode">
+          <button type="button" data-m="city" class="on">City</button>
+          <button type="button" data-m="bbox">Box</button>
+          <button type="button" data-m="point">Point</button>
+          <button type="button" data-m="polygon">Polygon</button>
+          <button type="button" data-m="links">Links</button>
+        </div>
+        <div data-show="city">
+          <input type="text" id="city" placeholder="Bandra West, Mumbai">
+          <div class="hint" style="margin-top:4px">City or area. A smaller area finishes sooner.</div>
+        </div>
+        <div style="margin-top:8px" data-show="bbox" hidden>
+          <input type="text" id="bbox" placeholder="south,north,west,east  e.g. 28.40,28.88,76.84,77.35">
+        </div>
+        <div style="margin-top:8px" data-show="point" hidden>
+          <div class="row">
+            <input type="text" id="point" placeholder="lat,lon  e.g. 40.7580,-73.9855">
+            <input type="number" id="zoom" value="14" min="10" max="18" title="Zoom 10 (region) to 18 (street)">
+          </div>
+          <div class="hint" style="margin-top:4px">One spot, about 150-400 results. Fastest.</div>
+        </div>
+        <div style="margin-top:8px" data-show="polygon" hidden>
+          <textarea id="polygons" class="code" placeholder='Paste a GeoJSON FeatureCollection drawn at geojson.io'></textarea>
+          <div class="hint" style="margin-top:4px">Draw shapes at <a href="https://geojson.io" target="_blank" rel="noopener noreferrer">geojson.io</a> and paste the JSON. Only places inside the shapes are kept.</div>
+        </div>
+        <div style="margin-top:8px" data-show="links" hidden>
+          <textarea id="links" placeholder="https://www.google.com/maps/search/restaurants/@40.758,-73.985,15z&#10;https://www.google.com/maps/place/..."></textarea>
+          <div class="hint" style="margin-top:4px">Search links are paged like a point search. Place links are fetched with full details.</div>
+        </div>
+      </div>
+
+      <div>
+        <label>Who to keep</label>
+        <div class="goals" id="goals">
+          <button type="button" class="goal" data-goal="all"><b>Everyone</b><span class="hint">Every place found</span></button>
+          <button type="button" class="goal" data-goal="good"><b>Good, established businesses</b><span class="hint">4.3★ or more, 80 to 2,500 reviews, has a phone</span></button>
+          <button type="button" class="goal" data-goal="noweb"><b>No website yet</b><span class="hint">Has a phone but no website</span></button>
+        </div>
+      </div>
+
+      <div>
+        <label class="check" style="margin-bottom:6px"><input type="checkbox" id="details"> Also find spend per person and full details <span class="hint">slower</span></label>
+        <label class="check"><input type="checkbox" id="contacts"> Also find emails and social links <span class="hint">slower</span></label>
+      </div>
+
+      <div><label for="limit">Stop after <span class="hint">number of matches, empty = no limit</span></label>
+        <input type="number" id="limit" min="1" placeholder="no limit"></div>
+
+      <div class="summary" id="summary" aria-live="polite"></div>
+
+      <button class="btn" type="button" id="more-btn" aria-expanded="false">More options</button>
+
+      <details class="sec adv">
+        <summary>Exact filters</summary>
+        <div class="body">
+          <div>
+            <label>Quick picks</label>
+            <div class="chips" id="picks">
+              <button type="button" class="chip" data-pick="operational">Operational only</button>
+              <button type="button" class="chip" data-pick="est75">75+ reviews</button>
+              <button type="button" class="chip" data-pick="under200">Under 200 reviews</button>
+              <button type="button" class="chip" data-pick="good4">4★+</button>
+              <button type="button" class="chip" data-pick="hasweb">Has website</button>
+              <button type="button" class="chip" data-pick="noweb">No website</button>
+              <button type="button" class="chip" data-pick="hasphone">Has phone</button>
+            </div>
+          </div>
+          <div class="row3">
+            <div><label for="min_reviews">Min reviews</label><input type="number" id="min_reviews" min="0" placeholder="10"></div>
+            <div><label for="max_reviews">Max reviews</label><input type="number" id="max_reviews" min="0" placeholder="500"></div>
+            <div><label for="min_rating">Min rating</label><input type="number" id="min_rating" step="0.1" min="0" max="5" placeholder="4"></div>
+          </div>
+          <div><label for="website">Website</label>
+            <select id="website"><option value="any">Any</option><option value="has">Has website</option><option value="none">No website</option></select></div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="has_phone"> Has phone</label>
+            <label class="check"><input type="checkbox" id="operational"> Exclude perm. closed</label>
+            <label class="check"><input type="checkbox" id="strict_area" checked> Inside area only</label>
+          </div>
+          <div><label for="category_in">Category is <span class="hint">exact names, comma separated</span></label>
+            <input type="text" id="category_in" placeholder="Dentist, Dental clinic"></div>
+          <div><label for="category_keywords">Category contains word <span class="hint">whole word: "spa" won't match "Spanish"</span></label>
+            <input type="text" id="category_keywords" placeholder="yoga, gym"></div>
+          <div><label for="category_match">Match category against</label>
+            <select id="category_match"><option value="any">Any of the place's categories</option><option value="main">Main category only</option></select></div>
+          <div class="hint">Places that fail a filter are skipped before any extra requests.</div>
+        </div>
+      </details>
+
+      <details class="sec adv">
+        <summary>Extra data per place</summary>
+        <div class="body">
+          <div class="hint">Full details (tick box above, 1 request per match): spend per person, description, owner, claimable, rating breakdown, review keywords, amenities, reservations, order online, menu, plus code, closed flags, photo count, featured image.</div>
+          <label class="check"><input type="checkbox" id="reviews"> Reviews</label>
+          <div class="sub-opts" data-sub="reviews" hidden>
+            <div class="row">
+              <div><label for="reviews_max">Max per place</label><input type="number" id="reviews_max" min="1" value="20" placeholder="all"></div>
+              <div><label for="reviews_sort">Sort</label>
+                <select id="reviews_sort"><option value="newest">Newest</option><option value="most_relevant">Most relevant</option><option value="highest_rating">Highest rating</option><option value="lowest_rating">Lowest rating</option></select></div>
+            </div>
+            <div><label for="reviews_since">Only newer than <span class="hint">with Newest</span></label><input type="date" id="reviews_since"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="photos"> Photos</label>
+          <div class="sub-opts" data-sub="photos" hidden>
+            <div><label for="photos_max">Max per place</label><input type="number" id="photos_max" min="1" value="20" placeholder="all"></div>
+          </div>
+          <div><label for="detail_workers">Parallel place fetches</label><input type="number" id="detail_workers" value="4" min="1" max="16"></div>
+        </div>
+      </details>
+
+      <details class="sec adv">
+        <summary>Speed, language &amp; proxies</summary>
+        <div class="body">
+          <div class="row">
+            <div><label for="cell_km">Grid cell km</label><input type="number" id="cell_km" value="4" step="0.5" min="0.5"></div>
+            <div><label for="max_depth">Split depth</label><input type="number" id="max_depth" value="3" min="0" max="5"></div>
+          </div>
+          <div class="row">
+            <div><label for="workers">Search workers</label><input type="number" id="workers" value="3" min="1" max="16"></div>
+            <div><label for="delay_ms">Delay ms</label><input type="number" id="delay_ms" value="250" min="0"></div>
+          </div>
+          <div class="row">
+            <div><label for="lang">Language</label><input type="text" id="lang" value="en" placeholder="en"></div>
+            <div><label for="region">Country code</label><input type="text" id="region" placeholder="us, in, gb"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="warmup" checked> Slow start <span class="hint">safer vs blocks</span></label>
+          <div><label for="proxies">Proxies <span class="hint">one per line</span></label><textarea id="proxies" style="min-height:52px" placeholder="http://user:pass@host:port"></textarea></div>
+        </div>
+      </details>
+
+      <div class="err" id="err"></div>
+      <button class="btn primary" type="submit" id="go">Start search</button>
+    </form>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Tasks</h2>
+      <div class="tasks" id="tasks"><div class="empty">No tasks yet.</div></div>
+    </div>
+    <div class="card" id="detail" hidden>
+      <div class="detail-head">
+        <h3 id="d-name"></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn danger" id="d-stop">Stop</button>
+          <div class="menu">
+            <button class="btn" id="dl-btn">Download ▾</button>
+            <div class="items" id="dl-menu" hidden>
+              <button data-fmt="csv">CSV</button>
+              <button data-fmt="xlsx">Excel (.xlsx)</button>
+              <button data-fmt="json">JSON</button>
+              <button data-fmt="reviews_csv">Reviews CSV</button>
+            </div>
+          </div>
+          <button class="btn danger" id="d-del">Delete</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Status</div><div class="v" id="s-status">-</div></div>
+        <div class="stat"><div class="k">Matches</div><div class="v" id="s-kept">0</div></div>
+        <div class="stat"><div class="k">Places checked</div><div class="v" id="s-seen">0</div></div>
+        <div class="stat"><div class="k">Google requests</div><div class="v" id="s-req">0</div></div>
+        <div class="stat"><div class="k">Time</div><div class="v" id="s-time">0s</div></div>
+      </div>
+      <div class="progress" id="prog" hidden><span id="prog-t"></span><div class="bar"><i id="prog-b"></i></div></div>
+      <div class="tools">
+        <input type="text" id="q" placeholder="Search results">
+        <button class="btn" id="f-btn">Filters</button>
+        <select id="sortp" title="Sort">
+          <option value="none">Sort: as found</option>
+          <option value="tech">Tech savvy, high earners</option>
+          <option value="rev_desc">Most reviews</option>
+          <option value="rev_asc">Fewest reviews</option>
+          <option value="rating">Highest rating</option>
+          <option value="name">Name A-Z</option>
+        </select>
+        <select id="view" title="View">
+          <option value="overview">Overview</option>
+          <option value="contacts">Contacts</option>
+          <option value="details">Details</option>
+          <option value="location">Location</option>
+          <option value="hours">Hours</option>
+          <option value="featured">Featured reviews</option>
+          <option value="reviews">Detailed reviews</option>
+          <option value="photos">Photos</option>
+          <option value="all">All fields</option>
+        </select>
+        <span class="spacer"></span>
+        <span class="hint" id="count"></span>
+      </div>
+      <div class="fpanel" id="fpanel" hidden>
+        <div><label>Min reviews</label><input type="number" id="rf-minr" min="0"></div>
+        <div><label>Max reviews</label><input type="number" id="rf-maxr" min="0"></div>
+        <div><label>Min rating</label><input type="number" id="rf-rating" min="0" max="5" step="0.1"></div>
+        <div><label>City</label><select id="rf-city"><option value="">Any</option></select></div>
+        <div><label>Postal code</label><input type="text" id="rf-postal"></div>
+        <div><label>Category in</label><select id="rf-cat" multiple></select></div>
+        <div><label>Main category in</label><select id="rf-main" multiple></select></div>
+        <div><label>Website</label><select id="rf-web"><option value="">Any</option><option value="has">Has</option><option value="none">None</option></select></div>
+        <div><label>Phone</label><select id="rf-phone"><option value="">Any</option><option value="has">Has</option><option value="none">None</option></select></div>
+        <div><label>Email</label><select id="rf-email"><option value="">Any</option><option value="has">Has</option></select></div>
+        <div><label>Open now</label><select id="rf-open"><option value="">Any</option><option value="open">Open</option><option value="closed">Closed</option></select></div>
+        <div><label>Permanently closed</label><select id="rf-perm"><option value="">Any</option><option value="hide">Hide</option><option value="only">Only</option></select></div>
+        <div><label>Claimable</label><select id="rf-claim"><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+        <div style="align-self:end"><button class="btn" id="rf-clear" type="button">Clear filters</button></div>
+      </div>
+      <div class="tablewrap"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+      <div class="pager">
+        <button class="btn" id="prev">Prev</button>
+        <span id="page"></span>
+        <button class="btn" id="next">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let mode = "city", selected = null, places = [], sortKey = null, sortDir = 1, page = 0, poll = null;
+const PAGE = 50;
+
+const VIEWS = {
+  overview: ["name","main_category","rating","reviews","spend_per_person","phone","website","address","_ads"],
+  contacts: ["name","emails","phone","phone_international","website","facebook","instagram","linkedin","twitter","youtube","tiktok","whatsapp"],
+  details: ["name","description","owner_name","can_claim","reviews_per_rating","review_keywords","spend_per_person","price_range","about","reservations","order_online","menu_link","image_count","featured_image","is_temporarily_closed","is_permanently_closed","plus_code","cid"],
+  location: ["name","address","street","city","postal_code","state","country_code","latitude","longitude","plus_code","time_zone","link"],
+  hours: ["name","status","workday_timing","closed_on","hours","most_popular_times"],
+  featured: ["name","rating","reviews","_featured"],
+  photos: ["name","image_count","featured_image","_photos"],
+};
+const REVIEW_COLS = ["place","rating","reviewer","published","text","owner_response","reviewer_reviews","is_local_guide","language","link"];
+const LABEL = {main_category:"Category",postal_code:"Postal",country_code:"Country",time_zone:"Time zone",_ads:"Check ads",spend_per_person:"Spend / person",spend_answers:"Spend answers",price_range:"Spend range",
+  reviews_per_rating:"Rating breakdown",phone_international:"Intl phone",_featured:"Top reviews",_photos:"Photos",owner_name:"Owner",
+  can_claim:"Claimable",workday_timing:"Usual hours",closed_on:"Closed on",most_popular_times:"Busiest hours",image_count:"Photo count"};
+const NUM = new Set(["rating","reviews","latitude","longitude","image_count","reviewer_reviews","spend_per_person","spend_answers"]);
+const LINKS = new Set(["website","link","facebook","instagram","linkedin","twitter","youtube","tiktok","pinterest","whatsapp","telegram","yelp","menu_link","owner_link","reviews_link"]);
+
+// ---------- form ----------
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x.dataset.m === m));
+  document.querySelectorAll("[data-show]").forEach(x => x.hidden = x.dataset.show !== m);
+  $("queries-box").hidden = m === "links";
+  updateSummary();
+}
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+for (const id of ["reviews","photos"]) $(id).onchange = () => document.querySelector(`[data-sub="${id}"]`).hidden = !$(id).checked;
+
+// ---------- simple mode ----------
+const GOALS = {
+  all:   {min_reviews: "", max_reviews: "", min_rating: "", website: "any", has_phone: false, operational: false},
+  good:  {min_reviews: "80", max_reviews: "2500", min_rating: "4.3", website: "any", has_phone: true, operational: true},
+  noweb: {min_reviews: "", max_reviews: "", min_rating: "", website: "none", has_phone: true, operational: true},
+};
+const valOf = id => $(id).type === "checkbox" ? $(id).checked : $(id).value.trim();
+const setVal = (id, v) => { if ($(id).type === "checkbox") $(id).checked = v; else $(id).value = v; };
+function updateSummary() {
+  document.querySelectorAll("#goals .goal").forEach(b =>
+    b.classList.toggle("on", Object.entries(GOALS[b.dataset.goal]).every(([id, v]) => valOf(id) === v)));
+  document.querySelectorAll("#picks .chip").forEach(c =>
+    c.classList.toggle("on", PICKS[c.dataset.pick].every(([id, v]) => String(valOf(id)) === String(v))));
+  const v = valOf, keep = [], extra = [];
+  if (v("min_rating")) keep.push(`rated ${v("min_rating")}★ or more`);
+  if (v("min_reviews") && v("max_reviews")) keep.push(`${v("min_reviews")} to ${v("max_reviews")} reviews`);
+  else if (v("min_reviews")) keep.push(`at least ${v("min_reviews")} reviews`);
+  else if (v("max_reviews")) keep.push(`at most ${v("max_reviews")} reviews`);
+  if (v("website") !== "any") keep.push(v("website") === "has" ? "has a website" : "no website");
+  if (v("has_phone")) keep.push("has a phone");
+  if (v("operational")) keep.push("not permanently closed");
+  if (v("category_in")) keep.push(`category is ${v("category_in")}`);
+  if (v("category_keywords")) keep.push(`category contains ${v("category_keywords")}`);
+  if (v("details")) extra.push("spend per person and full details");
+  if (v("reviews")) extra.push("reviews");
+  if (v("photos")) extra.push("photos");
+  if (v("contacts")) extra.push("emails and social links");
+  $("summary").textContent = `Will keep: ${keep.length ? keep.join(", ") : "every place found"}.`
+    + (extra.length ? ` Also fetches ${extra.join(", ")}.` : "") + (v("limit") ? ` Stops at ${v("limit")} matches.` : "");
+}
+function showMore(on) {
+  $("f").classList.toggle("more", on);
+  $("more-btn").textContent = on ? "Fewer options" : "More options";
+  $("more-btn").setAttribute("aria-expanded", on);
+}
+$("more-btn").onclick = () => showMore(!$("f").classList.contains("more"));
+document.querySelectorAll("#goals .goal").forEach(b => b.onclick = () => {
+  for (const [id, v] of Object.entries(GOALS[b.dataset.goal])) setVal(id, v);
+  updateSummary();
+});
+$("help-btn").onclick = () => { $("help").hidden = !$("help").hidden; $("help-btn").setAttribute("aria-expanded", !$("help").hidden); };
+$("f").addEventListener("input", updateSummary);
+$("f").addEventListener("change", updateSummary);
+
+const PICKS = {
+  operational: [["operational", true]], est75: [["min_reviews", 75]], under200: [["max_reviews", 199]],
+  good4: [["min_rating", 4]], hasweb: [["website", "has"]], noweb: [["website", "none"]], hasphone: [["has_phone", true]],
+};
+document.querySelectorAll("#picks .chip").forEach(c => c.onclick = () => {
+  const on = !c.classList.contains("on");
+  for (const [id, val] of PICKS[c.dataset.pick]) {
+    const el = $(id);
+    if (el.type === "checkbox") el.checked = on;
+    else el.value = on ? val : (id === "website" ? "any" : "");
+  }
+  updateSummary();
+});
+
+const FIELDS = ["queries","city","bbox","point","zoom","polygons","links","min_reviews","max_reviews","min_rating","website","limit",
+  "has_phone","operational","strict_area","category_in","category_keywords","category_match","details","reviews","reviews_max",
+  "reviews_sort","reviews_since","photos","photos_max","detail_workers","contacts","cell_km","max_depth","workers","delay_ms",
+  "lang","region","warmup","proxies"];
+function readForm() {
+  const out = {area_mode: mode};
+  for (const id of FIELDS) { const el = $(id); out[id] = el.type === "checkbox" ? el.checked : el.value.trim(); }
+  return out;
+}
+try {
+  const saved = JSON.parse(localStorage.getItem("form") || "{}");
+  for (const [k, val] of Object.entries(saved)) { const el = $(k); if (!el || k === "proxies") continue;
+    if (el.type === "checkbox") el.checked = val; else el.value = val; }
+  if (saved.area_mode) setMode(saved.area_mode);
+  for (const id of ["reviews","photos"]) $(id).onchange();
+} catch {}
+showMore(mode !== "city");  // a saved Box/Point/Polygon/Links search needs its area buttons visible
+updateSummary();
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const body = readForm();
+  try { localStorage.setItem("form", JSON.stringify({...body, proxies: undefined})); } catch {}
+  $("err").style.display = "none"; $("go").disabled = true;
+  try {
+    const r = await fetch("/api/tasks", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Failed to start");
+    await loadTasks(); select(d.id);
+  } catch (err) { $("err").textContent = err.message; $("err").style.display = "block"; }
+  finally { $("go").disabled = false; }
+};
+
+// ---------- tasks ----------
+const fmtTime = s => s < 60 ? `${Math.round(s)}s` : `${Math.floor(s/60)}m ${Math.round(s%60)}s`;
+const elapsed = st => st.started_at ? ((st.finished_at || Date.now()/1000) - st.started_at) : 0;
+
+async function loadTasks() {
+  const list = await (await fetch("/api/tasks")).json();
+  $("tasks").innerHTML = list.length ? list.map(t => `
+    <div class="task ${t.id === selected ? "sel" : ""}" data-id="${t.id}">
+      <div style="min-width:0"><div class="n">${esc(t.name)}</div>
+      <div class="m">${t.state.kept} matches · ${new Date(t.created_at*1000).toLocaleString()}</div></div>
+      <span class="pill ${t.state.status}">${t.state.status}</span>
+    </div>`).join("") : `<div class="empty">No tasks yet.</div>`;
+  document.querySelectorAll(".task").forEach(el => el.onclick = () => select(el.dataset.id));
+  return list;
+}
+
+async function select(id) {
+  if (selected !== id) clearResultFilters(false);
+  selected = id; page = 0; $("detail").hidden = false;
+  document.querySelectorAll(".task").forEach(el => el.classList.toggle("sel", el.dataset.id === id));
+  await refresh();
+}
+
+async function refresh() {
+  if (!selected) return;
+  const r = await fetch(`/api/tasks/${selected}`);
+  if (!r.ok) { $("detail").hidden = true; selected = null; return; }
+  const t = await r.json(), st = t.state;
+  $("d-name").textContent = t.name;
+  $("s-status").textContent = st.status; $("s-kept").textContent = st.kept.toLocaleString();
+  $("s-seen").textContent = st.seen.toLocaleString(); $("s-req").textContent = st.requests.toLocaleString();
+  $("s-time").textContent = fmtTime(elapsed(st));
+  const running = st.status === "running" || st.status === "queued";
+  $("d-stop").hidden = !running; $("d-del").hidden = running;
+  $("prog").hidden = !running && !st.error;
+  if (st.error) { $("prog-t").textContent = "Error: " + st.error; $("prog-b").style.width = "0"; }
+  else if (running) {
+    let txt = st.status === "queued" ? "Waiting for the running task to finish" : (st.phase || "Starting"), pct = 0;
+    if (st.phase === "Searching Google Maps") {
+      const total = st.cells_done + st.cells_left;
+      txt += ` · "${st.query}"` + (total ? ` · cell ${st.cells_done}/${total}` : "");
+      pct = total ? st.cells_done / total * 100 : 5;
+    } else if (st.phase === "Fetching place details") {
+      txt += ` · ${st.details_done}/${st.details_total}`;
+      pct = st.details_total ? st.details_done / st.details_total * 100 : 0;
+    } else if (st.phase === "Scraping website contacts") {
+      txt += ` · ${st.sites_done}/${st.sites_total}`;
+      pct = st.sites_total ? st.sites_done / st.sites_total * 100 : 0;
+    }
+    $("prog-t").textContent = txt; $("prog-b").style.width = pct + "%";
+  }
+  places = t.places; fillFilterOptions(); render();
+  clearTimeout(poll);
+  if (running) poll = setTimeout(async () => { await loadTasks(); refresh(); }, 1500);
+}
+
+// ---------- result filters & sorts ----------
+const RF = ["rf-minr","rf-maxr","rf-rating","rf-city","rf-postal","rf-web","rf-phone","rf-email","rf-open","rf-perm","rf-claim"];
+$("f-btn").onclick = () => { $("fpanel").hidden = !$("fpanel").hidden; $("f-btn").classList.toggle("on", !$("fpanel").hidden); };
+function clearResultFilters(doRender = true) {
+  RF.forEach(id => $(id).value = "");
+  ["rf-cat","rf-main"].forEach(id => [...$(id).options].forEach(o => o.selected = false));
+  if (doRender) { page = 0; render(); }
+}
+$("rf-clear").onclick = () => clearResultFilters();
+[...RF, "rf-cat", "rf-main"].forEach(id => $(id).addEventListener(id.match(/minr|maxr|rating|postal/) ? "input" : "change", () => { page = 0; render(); }));
+
+function fillOptions(sel, values) {
+  const keep = new Set([...sel.selectedOptions].map(o => o.value));
+  const first = sel.multiple ? "" : `<option value="">Any</option>`;
+  sel.innerHTML = first + values.map(v => `<option ${keep.has(v) ? "selected" : ""}>${esc(v)}</option>`).join("");
+}
+function fillFilterOptions() {
+  const cnt = arr => [...arr.reduce((m, v) => m.set(v, (m.get(v) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  fillOptions($("rf-city"), cnt(places.map(p => p.city).filter(Boolean)));
+  fillOptions($("rf-main"), cnt(places.map(p => p.main_category).filter(Boolean)));
+  fillOptions($("rf-cat"), cnt(places.flatMap(p => String(p.categories || "").split(",").map(s => s.trim()).filter(Boolean))));
+}
+function passes(p) {
+  const v = id => $(id).value;
+  if (v("rf-minr") !== "" && (p.reviews || 0) < +v("rf-minr")) return false;
+  if (v("rf-maxr") !== "" && (p.reviews || 0) > +v("rf-maxr")) return false;
+  if (v("rf-rating") !== "" && (p.rating || 0) < +v("rf-rating")) return false;
+  if (v("rf-city") && p.city !== v("rf-city")) return false;
+  if (v("rf-postal") && !String(p.postal_code || "").startsWith(v("rf-postal"))) return false;
+  const cats = [...$("rf-cat").selectedOptions].map(o => o.value);
+  if (cats.length && !String(p.categories || "").split(",").map(s => s.trim()).some(c => cats.includes(c))) return false;
+  const mains = [...$("rf-main").selectedOptions].map(o => o.value);
+  if (mains.length && !mains.includes(p.main_category)) return false;
+  if (v("rf-web") === "has" && !p.website) return false;
+  if (v("rf-web") === "none" && p.website) return false;
+  if (v("rf-phone") === "has" && !p.phone) return false;
+  if (v("rf-phone") === "none" && p.phone) return false;
+  if (v("rf-email") === "has" && !p.emails) return false;
+  const status = String(p.status || "").toLowerCase();
+  if (v("rf-open") === "open" && !status.startsWith("open")) return false;
+  if (v("rf-open") === "closed" && !status.startsWith("closed")) return false;
+  const perm = p.is_permanently_closed || status.includes("permanently closed");
+  if (v("rf-perm") === "hide" && perm) return false;
+  if (v("rf-perm") === "only" && !perm) return false;
+  if (v("rf-claim") === "yes" && p.can_claim !== true) return false;
+  if (v("rf-claim") === "no" && p.can_claim !== false) return false;
+  return true;
+}
+const truthy = x => x !== null && x !== undefined && x !== "" && x !== false && !(Array.isArray(x) && !x.length);
+const SORTS = {
+  // Same order as the original app's default: ads first, then LinkedIn, then website, then most reviews, then name.
+  tech: (a, b) => (truthy(b.is_spending_on_ads) - truthy(a.is_spending_on_ads)) || (truthy(b.linkedin) - truthy(a.linkedin))
+    || (truthy(b.website) - truthy(a.website)) || ((b.reviews || 0) - (a.reviews || 0)) || String(a.name).localeCompare(String(b.name)),
+  rev_desc: (a, b) => (b.reviews || 0) - (a.reviews || 0),
+  rev_asc: (a, b) => (a.reviews || 0) - (b.reviews || 0),
+  rating: (a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0),
+  name: (a, b) => String(a.name).localeCompare(String(b.name)),
+};
+$("sortp").onchange = () => { sortKey = null; page = 0; render(); };
+
+// ---------- table ----------
+function filteredPlaces() {
+  const q = $("q").value.trim().toLowerCase();
+  let rows = places.filter(passes);
+  if (q) rows = rows.filter(p => JSON.stringify(p).toLowerCase().includes(q));
+  const preset = SORTS[$("sortp").value];
+  if (preset) rows = rows.slice().sort(preset);
+  return rows;
+}
+function viewRows(rows) {
+  if ($("view").value !== "reviews") return rows;
+  return rows.flatMap(p => (p.reviews_list || []).map(r => ({place: p.name, ...r})));
+}
+function cols(rows) {
+  const v = $("view").value;
+  if (v === "reviews") return REVIEW_COLS;
+  if (v !== "all") return VIEWS[v];
+  const skip = new Set(["reviews_list","hours_detail","popular_times","details_fetched","photos","is_spending_on_ads"]);
+  return [...new Set(rows.flatMap(p => Object.keys(p)))].filter(k => !skip.has(k));
+}
+function summarize(k, val) {
+  if (k === "reviews_per_rating" && val && typeof val === "object") return Object.entries(val).reverse().map(([s, n]) => `${s}★ ${n}`).join(" · ");
+  if (k === "review_keywords" && Array.isArray(val)) return val.map(x => `${x.keyword} (${x.count})`).join(", ");
+  if (k === "about" && Array.isArray(val)) return val.map(s => `${s.section}: ${s.options.filter(o => o.enabled).map(o => o.name).join(", ")}`).join(" | ");
+  if ((k === "reservations" || k === "order_online") && Array.isArray(val)) return val.map(x => x.source || x.link).join(", ");
+  if (k === "most_popular_times" && Array.isArray(val)) return val.map(x => `${x.label} (${x.avg_busy_percent}%)`).join(", ");
+  if (k === "competitors" && Array.isArray(val)) return val.map(x => `${x.name} (${x.rating ?? "-"})`).join(", ");
+  if (Array.isArray(val)) return val.every(x => typeof x !== "object") ? val.join(", ") : JSON.stringify(val);
+  if (val && typeof val === "object") return JSON.stringify(val);
+  return val;
+}
+// Google sends this scraper no sponsored rows, so "runs ads" can't be read from a search. Link to the public ad libraries instead.
+const SHARED_HOSTS = /(^|\.)(instagram|facebook|zomato|swiggy|linktr|wa|google|business|youtube|justdial|magicpin)\.[a-z.]+$/i;
+function adLinks(p) {
+  const cc = /^[A-Z]{2}$/.test(p.country_code || "") ? p.country_code : "";
+  const a = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const out = [];
+  let host = "";
+  try { host = new URL(/^https?:/.test(p.website) ? p.website : "https://" + p.website).hostname.replace(/^www\./, ""); } catch {}
+  if (p.website && host && !SHARED_HOSTS.test(host))
+    out.push(a(`https://adstransparency.google.com/?region=${cc || "anywhere"}&domain=${encodeURIComponent(host)}`, "Google"));
+  out.push(a(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${cc || "ALL"}&q=${encodeURIComponent(`"${p.name || ""}"`)}&search_type=keyword_exact_phrase`, "Meta"));
+  return out.join(" · ");
+}
+function money(n, cur) {
+  try { return new Intl.NumberFormat("en-IN", {style: "currency", currency: cur, maximumFractionDigits: 0}).format(n); }
+  catch { return String(n); }
+}
+function cell(k, p) {
+  if (k === "_featured") {
+    const rv = (p.reviews_list || []).filter(r => r.text).slice(0, 3);
+    return `<td class="wrap">${rv.length ? rv.map(r => `<div><b>${esc(r.rating)}★ ${esc(r.reviewer)}</b>: ${esc(String(r.text).slice(0, 220))}</div>`).join("") : '<span class="hint">Turn on Reviews to see these.</span>'}</td>`;
+  }
+  if (k === "_photos") {
+    const ph = (p.photos || []).slice(0, 6);
+    return `<td class="wrap">${ph.length ? ph.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><img src="${esc(u)}" alt="" loading="lazy"></a>`).join("") : '<span class="hint">Turn on Photos to see these.</span>'}</td>`;
+  }
+  if (k === "_ads") return `<td>${adLinks(p)}</td>`;
+  let val = p[k];
+  if (val === null || val === undefined || val === "" || (Array.isArray(val) && !val.length)) return `<td></td>`;
+  if (k === "featured_image") return `<td><a href="${esc(val)}" target="_blank" rel="noopener noreferrer"><img src="${esc(val)}" alt="" loading="lazy"></a></td>`;
+  if (LINKS.has(k) && typeof val === "string") {
+    const href = val.startsWith("http") ? val : "https://" + val;
+    const text = k === "link" ? "Open map" : val.replace(/^https?:\/\/(www\.)?/, "");
+    return `<td><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a></td>`;
+  }
+  if (k === "spend_per_person") {
+    const n = p.spend_answers, who = `${n} customer${n === 1 ? "" : "s"}`;
+    return `<td class="num" title="Middle of what ${who} reported on Google">${esc(money(val, p.spend_currency))} <span class="hint">from ${n}</span></td>`;
+  }
+  if (typeof val === "boolean") val = val ? "Yes" : "No";
+  val = summarize(k, val);
+  const wide = ["hours","address","emails","description","text","owner_response","about","review_keywords","reviews_per_rating","closed_on"];
+  return `<td class="${wide.includes(k) ? "wrap" : NUM.has(k) ? "num" : ""}">${esc(val)}</td>`;
+}
+function render() {
+  const base = filteredPlaces();
+  let rows = viewRows(base);
+  const c = cols(rows);
+  if (sortKey) rows = rows.slice().sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    if (x == null || x === "") return 1; if (y == null || y === "") return -1;
+    return (NUM.has(sortKey) ? x - y : String(x).localeCompare(String(y))) * sortDir;
+  });
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)); page = Math.min(page, pages - 1);
+  $("th").innerHTML = "<tr>" + c.map(k => `<th data-k="${k}">${esc(LABEL[k] || k.replace(/_/g," ").replace(/^./, s => s.toUpperCase()))}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  $("tb").innerHTML = rows.slice(page*PAGE, page*PAGE + PAGE).map(p => "<tr>" + c.map(k => cell(k, p)).join("") + "</tr>").join("")
+    || `<tr><td colspan="${c.length}" class="empty">${$("view").value === "reviews" ? "No reviews. Turn on Reviews when starting a search." : "No results."}</td></tr>`;
+  document.querySelectorAll("#th th").forEach(th => th.onclick = () => {
+    if (th.dataset.k.startsWith("_")) return;
+    sortDir = sortKey === th.dataset.k ? -sortDir : (NUM.has(th.dataset.k) ? -1 : 1); sortKey = th.dataset.k; render(); });
+  const unit = $("view").value === "reviews" ? "reviews" : "places";
+  $("count").textContent = `${rows.length.toLocaleString()} ${unit}` + (base.length !== places.length ? ` (filtered from ${places.length.toLocaleString()})` : "");
+  $("page").textContent = `Page ${page + 1} of ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+}
+$("q").oninput = () => { page = 0; render(); };
+$("view").onchange = () => { page = 0; sortKey = null; render(); };
+$("prev").onclick = () => { page--; render(); };
+$("next").onclick = () => { page++; render(); };
+
+// ---------- actions ----------
+$("dl-btn").onclick = e => { e.stopPropagation(); $("dl-menu").hidden = !$("dl-menu").hidden; };
+document.addEventListener("click", () => $("dl-menu").hidden = true);
+document.querySelectorAll("#dl-menu button").forEach(b => b.onclick = async () => {
+  const rows = filteredPlaces();
+  const key = r => String(r.place_id || r.data_id || r.name);
+  const ids = rows.length === places.length && !SORTS[$("sortp").value] ? null : rows.map(key);
+  const r = await fetch(`/api/tasks/${selected}/download`, {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({format: b.dataset.fmt, ids})});
+  if (!r.ok) return alert("Download failed");
+  const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "results";
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement("a"), {href: url, download: name});
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+$("d-stop").onclick = async () => { await fetch(`/api/tasks/${selected}/stop`, {method:"POST"}); refresh(); };
+$("d-del").onclick = async () => {
+  if (!confirm("Delete this task and its results?")) return;
+  await fetch(`/api/tasks/${selected}`, {method:"DELETE"}); selected = null; $("detail").hidden = true; loadTasks();
+};
+
+loadTasks().then(list => { if (list.length) select(list[0].id); });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.venv/
+output/
+error_logs/
+cache/
+__pycache__/
+*.pyc
+.handoff/
+.codegraph/
